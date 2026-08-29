@@ -179,6 +179,33 @@ html, body {
 .pchip.pchip-o.active { border-color: var(--o); box-shadow: 0 0 0 3px rgba(47,107,216,.18); color: #fff; }
 .vs { color: var(--ink-soft); font-size: 12px; font-weight: 700; }
 
+/* Dòng hiển thị chế độ chơi */
+.mode-info {
+  display: flex; justify-content: center; flex-wrap: wrap;
+  gap: 8px; margin-bottom: 14px;
+}
+.mode-badge {
+  font-size: 12.5px; font-weight: 600; color: #d8d1c4;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.14);
+  padding: 5px 13px; border-radius: 999px;
+}
+.mode-badge.diff-easy   { color: #86e0a6; border-color: rgba(53,160,106,.5);  background: rgba(53,160,106,.12); }
+.mode-badge.diff-normal { color: #f0bd7a; border-color: rgba(224,145,47,.5);  background: rgba(224,145,47,.12); }
+.mode-badge.diff-hard   { color: #f39a9a; border-color: rgba(216,58,58,.5);   background: rgba(216,58,58,.12); }
+
+/* Nút nổi mở lại popup kết quả */
+.show-result-btn {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  padding: 12px 22px; border: none; border-radius: 999px;
+  background: var(--accent); color: #fff;
+  font-family: "Baloo 2", "Be Vietnam Pro", sans-serif; font-size: 15px; font-weight: 700;
+  box-shadow: 0 10px 24px rgba(0,0,0,.4); cursor: pointer; z-index: 40;
+  animation: rise .3s ease;
+}
+.show-result-btn:hover { background: var(--accent-2); }
+.show-result-btn:active { transform: translateX(-50%) translateY(1px); }
+
 /* Bàn cờ giấy ô ly */
 .board-wrap {
   overflow: auto;

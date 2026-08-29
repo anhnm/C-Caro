@@ -6,6 +6,8 @@
 
   const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
   const STORAGE_KEY = 'caro-save-v1';
+  const UNDO_LIMIT = { easy: 2, normal: 4, hard: 6 }; // số lần đi lại khi đấu máy
+  const DIFF_LABEL = { easy: 'Dễ', normal: 'Bình thường', hard: 'Khó' };
 
   // ----- Quân X / O vẽ bằng SVG -----
   function markSVG(type, animated) {
@@ -34,6 +36,7 @@
       moves: 0,
       result: null,
       winLine: null,
+      undosLeft: -1, // -1 = không giới hạn (chế độ 2 người)
       lockInput: false,
     };
   }
@@ -50,6 +53,8 @@
   const resultTitle = $('#result-title');
   const resultText = $('#result-text');
   const resultMark = $('#result-mark');
+  const modeInfo = $('#mode-info');
+  const showResultBtn = $('#show-result-btn');
 
   $('#brand-marks').innerHTML = markSVG('X', false) + markSVG('O', false);
   chipX.querySelector('.mark-slot').innerHTML = markSVG('X', false);
@@ -70,6 +75,7 @@
         moves: state.moves,
         result: state.result,
         winLine: state.winLine,
+        undosLeft: state.undosLeft,
       } : null,
     };
   }
@@ -96,9 +102,13 @@
         moves: data.s.moves || 0,
         result: data.s.result || null,
         winLine: data.s.winLine || null,
+        undosLeft: (typeof data.s.undosLeft === 'number')
+          ? data.s.undosLeft
+          : (config.opponent === 'pve' ? UNDO_LIMIT[config.difficulty] : -1),
         lockInput: false,
       };
       setChipLabels();
+      updateModeInfo();
       renderBoard();
       // Vẽ lại các quân đã đánh
       for (let r = 0; r < state.size; r++) {
@@ -119,6 +129,8 @@
       }
       updateTurn();
       showScreen(gameScreen);
+      // Ván đã kết thúc -> hiện nút mở lại kết quả (không tự bật popup)
+      if (state.finished) showResultBtn.hidden = false;
       // Nếu refresh đúng lúc tới lượt máy -> để máy đi tiếp
       if (!state.finished && config.opponent === 'pve' && state.current === AI_PLAYER) {
         state.lockInput = true;
@@ -148,6 +160,15 @@
   function setChipLabels() {
     chipX.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Bạn' : 'Người 1';
     chipO.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Máy' : 'Người 2';
+  }
+
+  function updateModeInfo() {
+    let html = `<span class="mode-badge">${config.opponent === 'pve' ? 'Đấu máy' : '2 người'}</span>`;
+    html += `<span class="mode-badge">${config.winLen} nước ăn</span>`;
+    if (config.opponent === 'pve') {
+      html += `<span class="mode-badge diff-${config.difficulty}">${DIFF_LABEL[config.difficulty]}</span>`;
+    }
+    modeInfo.innerHTML = html;
   }
 
   /* ===================== HOME: chọn tuỳ chọn ===================== */
@@ -193,6 +214,8 @@
   $('#undo-btn').addEventListener('click', undoMove);
   $('#play-again-btn').addEventListener('click', () => { closeModal(); startGame(); });
   $('#to-home-btn').addEventListener('click', () => { closeModal(); goHome(); });
+  $('#review-btn').addEventListener('click', () => closeModal());   // tắt popup để xem lại bàn cờ
+  showResultBtn.addEventListener('click', () => openModal());       // mở lại popup kết quả
 
   function showScreen(el) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -200,6 +223,7 @@
   }
   function goHome() {
     closeModal();
+    showResultBtn.hidden = true;
     showScreen(homeScreen);
     saveState('home');
   }
@@ -207,10 +231,13 @@
   function startGame() {
     if (config.size === 'custom') config.size = clampSize($('#custom-size').value);
     state = newState(config.size);
+    state.undosLeft = config.opponent === 'pve' ? UNDO_LIMIT[config.difficulty] : -1;
     setChipLabels();
+    updateModeInfo();
     renderBoard();
     updateTurn();
     closeModal();
+    showResultBtn.hidden = true;
     showScreen(gameScreen);
     saveState('game');
   }
@@ -339,6 +366,8 @@
   /* ===================== Đi lại ===================== */
   function undoMove() {
     if (state.lockInput || !state.history.length) return;
+    // Hết lượt đi lại (chỉ áp dụng khi đấu máy)
+    if (config.opponent === 'pve' && state.undosLeft === 0) return;
     const steps = (config.opponent === 'pve' && state.history.length >= 2) ? 2 : 1;
     for (let i = 0; i < steps; i++) {
       const last = state.history.pop();
@@ -353,6 +382,7 @@
     state.finished = false;
     state.result = null;
     state.winLine = null;
+    if (config.opponent === 'pve' && state.undosLeft > 0) state.undosLeft--;
     state.current = (config.opponent === 'pve') ? HUMAN_PLAYER
                     : (state.moves % 2 === 0 ? 'X' : 'O');
     if (state.history.length) {
@@ -365,13 +395,23 @@
 
   /* ===================== Chỉ báo lượt ===================== */
   function updateTurn() {
-    undoBtn.disabled = state.history.length === 0;
+    const pve = config.opponent === 'pve';
+    const noUndo = state.history.length === 0 || (pve && state.undosLeft === 0);
+    undoBtn.disabled = noUndo;
+    undoBtn.textContent = pve ? `↶ Đi lại (${Math.max(0, state.undosLeft)})` : '↶ Đi lại';
     chipX.classList.toggle('active', state.current === 'X');
     chipO.classList.toggle('active', state.current === 'O');
   }
 
-  function openModal() { resultModal.classList.add('open'); }
-  function closeModal() { resultModal.classList.remove('open'); }
+  function openModal() {
+    resultModal.classList.add('open');
+    showResultBtn.hidden = true;
+  }
+  function closeModal() {
+    resultModal.classList.remove('open');
+    // Nếu ván đã xong -> để lại nút mở lại kết quả để xem tiếp
+    if (state && state.finished) showResultBtn.hidden = false;
+  }
 
   window.addEventListener('resize', () => {
     if (state && gameScreen.classList.contains('active')) applyCellSize(state.size);
