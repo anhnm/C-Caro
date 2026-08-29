@@ -6,16 +6,21 @@
 
   const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
-  // ----- Trạng thái -----
-  const config = {
-    opponent: 'pvp',     // 'pvp' | 'pve'
-    difficulty: 'normal',// 'easy' | 'normal' | 'hard'
-    winLen: 5,           // 4 | 5
-    size: 15,
-  };
-  const AI_PLAYER = 'O';
-  const HUMAN_PLAYER = 'X'; // người luôn đi trước (X)
+  // ----- Quân X / O vẽ bằng SVG -----
+  function markSVG(type, animated) {
+    const anim = animated ? ' mark--anim' : '';
+    if (type === 'X') {
+      return `<svg class="mark mark-x${anim}" viewBox="0 0 100 100" aria-hidden="true">`
+           + `<path pathLength="1" d="M30 30 L70 70"/><path pathLength="1" d="M70 30 L30 70"/></svg>`;
+    }
+    return `<svg class="mark mark-o${anim}" viewBox="0 0 100 100" aria-hidden="true">`
+         + `<circle pathLength="1" cx="50" cy="50" r="26"/></svg>`;
+  }
 
+  // ----- Trạng thái -----
+  const config = { opponent: 'pvp', difficulty: 'normal', winLen: 5, size: 15 };
+  const AI_PLAYER = 'O';
+  const HUMAN_PLAYER = 'X';
   let state = null;
 
   function newState(size) {
@@ -35,12 +40,18 @@
   const homeScreen = $('#home');
   const gameScreen = $('#game');
   const boardEl = $('#board');
-  const turnText = $('#turn-text');
-  const turnStone = $('#turn-indicator .stone');
+  const chipX = $('#chip-x');
+  const chipO = $('#chip-o');
   const undoBtn = $('#undo-btn');
   const resultModal = $('#result-modal');
   const resultTitle = $('#result-title');
   const resultText = $('#result-text');
+  const resultMark = $('#result-mark');
+
+  // Marks trang trí + chip
+  $('#brand-marks').innerHTML = markSVG('X', false) + markSVG('O', false);
+  chipX.querySelector('.mark-slot').innerHTML = markSVG('X', false);
+  chipO.querySelector('.mark-slot').innerHTML = markSVG('O', false);
 
   // ----- Home: chọn tuỳ chọn -----
   document.querySelectorAll('.options').forEach(group => {
@@ -51,7 +62,6 @@
       btn.classList.add('active');
       const g = group.dataset.group;
       const v = btn.dataset.value;
-
       if (g === 'opponent') {
         config.opponent = v;
         $('#difficulty-field').hidden = v !== 'pve';
@@ -67,9 +77,7 @@
     });
   });
 
-  $('#custom-size').addEventListener('input', e => {
-    config.size = clampSize(e.target.value);
-  });
+  $('#custom-size').addEventListener('input', e => { config.size = clampSize(e.target.value); });
 
   function clampSize(val) {
     let n = parseInt(val, 10);
@@ -77,7 +85,7 @@
     return Math.max(5, Math.min(30, n));
   }
 
-  // ----- Điều hướng màn hình -----
+  // ----- Điều hướng -----
   $('#start-btn').addEventListener('click', startGame);
   $('#home-btn').addEventListener('click', goHome);
   $('#restart-btn').addEventListener('click', () => startGame());
@@ -89,15 +97,14 @@
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     el.classList.add('active');
   }
-
-  function goHome() {
-    closeModal();
-    showScreen(homeScreen);
-  }
+  function goHome() { closeModal(); showScreen(homeScreen); }
 
   function startGame() {
     if (config.size === 'custom') config.size = clampSize($('#custom-size').value);
     state = newState(config.size);
+    // Nhãn chip theo chế độ
+    chipX.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Bạn' : 'Người 1';
+    chipO.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Máy' : 'Người 2';
     renderBoard();
     updateTurn();
     closeModal();
@@ -109,13 +116,7 @@
     const size = state.size;
     boardEl.innerHTML = '';
     boardEl.style.gridTemplateColumns = `repeat(${size}, var(--cell-size))`;
-
-    // Kích thước ô co giãn theo bàn để vừa màn hình
-    const maxBoardPx = Math.min(window.innerWidth - 52, 680);
-    let cell = Math.floor(maxBoardPx / size);
-    cell = Math.max(20, Math.min(40, cell));
-    boardEl.style.setProperty('--cell-size', cell + 'px');
-    document.documentElement.style.setProperty('--cell-size', cell + 'px');
+    applyCellSize(size);
 
     const frag = document.createDocumentFragment();
     for (let r = 0; r < size; r++) {
@@ -131,25 +132,26 @@
     boardEl.onclick = onCellClick;
   }
 
-  function cellEl(r, c) {
-    return boardEl.children[r * state.size + c];
+  function applyCellSize(size) {
+    const maxBoardPx = Math.min(window.innerWidth - 60, 660);
+    let cell = Math.floor(maxBoardPx / size);
+    cell = Math.max(22, Math.min(42, cell));
+    document.documentElement.style.setProperty('--cell-size', cell + 'px');
   }
 
-  // ----- Xử lý nước đi -----
+  function cellEl(r, c) { return boardEl.children[r * state.size + c]; }
+
+  // ----- Nước đi -----
   function onCellClick(e) {
     const btn = e.target.closest('.cell');
     if (!btn || state.finished || state.lockInput) return;
     const r = +btn.dataset.r, c = +btn.dataset.c;
     if (state.board[r][c]) return;
-
-    // Ở chế độ với máy, chỉ cho người (X) click
     if (config.opponent === 'pve' && state.current !== HUMAN_PLAYER) return;
-
     place(r, c);
-
     if (!state.finished && config.opponent === 'pve' && state.current === AI_PLAYER) {
       state.lockInput = true;
-      setTimeout(aiMove, 180);
+      setTimeout(aiMove, 220);
     }
   }
 
@@ -158,32 +160,26 @@
     state.board[r][c] = player;
     state.moves++;
     state.history.push([r, c]);
-
-    // Xoá dấu "nước cuối" cũ
     boardEl.querySelectorAll('.cell.last').forEach(el => el.classList.remove('last'));
-
     const el = cellEl(r, c);
-    el.textContent = player;
-    el.classList.add('filled', player.toLowerCase(), 'last');
+    el.innerHTML = markSVG(player, true);
+    el.classList.add('filled', 'last');
 
     const line = getWinningLine(r, c, player);
     if (line) return endGame(player, line);
     if (state.moves === state.size * state.size) return endGame('draw', null);
-
     state.current = player === 'X' ? 'O' : 'X';
     updateTurn();
   }
 
   function aiMove() {
     if (state.finished) { state.lockInput = false; return; }
-    const [r, c] = AI.chooseMove(
-      state.board, state.size, config.winLen, AI_PLAYER, HUMAN_PLAYER, config.difficulty
-    );
+    const [r, c] = AI.chooseMove(state.board, state.size, config.winLen, AI_PLAYER, HUMAN_PLAYER, config.difficulty);
     place(r, c);
     state.lockInput = false;
   }
 
-  // ----- Kiểm tra thắng: trả về danh sách ô tạo thành hàng thắng -----
+  // ----- Kiểm tra thắng -----
   function getWinningLine(r, c, player) {
     const size = state.size, need = config.winLen, board = state.board;
     for (const [dr, dc] of DIRS) {
@@ -203,7 +199,7 @@
     return null;
   }
 
-  // ----- Kết thúc ván -----
+  // ----- Kết thúc -----
   function endGame(result, line) {
     state.finished = true;
     state.lockInput = false;
@@ -211,26 +207,31 @@
 
     setTimeout(() => {
       if (result === 'draw') {
+        resultMark.innerHTML = markSVG('X', false) + markSVG('O', false);
+        resultMark.style.display = 'flex';
+        resultMark.style.justifyContent = 'center';
+        resultMark.style.gap = '6px';
         resultTitle.textContent = 'Hòa!';
         resultText.textContent = 'Bàn cờ đã đầy, không ai thắng.';
       } else {
+        resultMark.style.display = 'block';
+        resultMark.innerHTML = markSVG(result, false);
         let who;
         if (config.opponent === 'pve') {
-          who = result === HUMAN_PLAYER ? 'Bạn thắng! 🎉' : 'Máy thắng!';
+          who = result === HUMAN_PLAYER ? 'Bạn thắng!' : 'Máy thắng!';
         } else {
-          who = `Người chơi ${result} thắng! 🎉`;
+          who = `${result === 'X' ? 'Người 1' : 'Người 2'} thắng!`;
         }
         resultTitle.textContent = who;
         resultText.textContent = `${config.winLen} quân liên tiếp.`;
       }
       openModal();
-    }, line ? 450 : 100);
+    }, line ? 500 : 100);
   }
 
-  // ----- Đi lại (Undo) -----
+  // ----- Đi lại -----
   function undoMove() {
     if (state.lockInput || !state.history.length) return;
-    // PvE: undo cả nước máy lẫn nước người (2 nước) để về lượt của người
     const steps = (config.opponent === 'pve' && state.history.length >= 2) ? 2 : 1;
     for (let i = 0; i < steps; i++) {
       const last = state.history.pop();
@@ -239,13 +240,12 @@
       state.board[r][c] = null;
       state.moves--;
       const el = cellEl(r, c);
-      el.textContent = '';
+      el.innerHTML = '';
       el.className = 'cell';
     }
     state.finished = false;
     state.current = (config.opponent === 'pve') ? HUMAN_PLAYER
                     : (state.moves % 2 === 0 ? 'X' : 'O');
-    // Đánh dấu lại nước cuối
     if (state.history.length) {
       const [lr, lc] = state.history[state.history.length - 1];
       cellEl(lr, lc).classList.add('last');
@@ -253,29 +253,17 @@
     updateTurn();
   }
 
-  // ----- Cập nhật chỉ báo lượt -----
+  // ----- Chỉ báo lượt -----
   function updateTurn() {
     undoBtn.disabled = state.history.length === 0;
-    turnStone.className = 'stone ' + (state.current === 'X' ? 'stone-x' : 'stone-o');
-    if (config.opponent === 'pve') {
-      turnText.textContent = state.current === HUMAN_PLAYER ? 'Lượt của bạn (X)' : 'Máy đang nghĩ… (O)';
-    } else {
-      turnText.textContent = `Lượt: ${state.current}`;
-    }
+    chipX.classList.toggle('active', state.current === 'X');
+    chipO.classList.toggle('active', state.current === 'O');
   }
 
-  // ----- Modal -----
   function openModal() { resultModal.classList.add('open'); }
   function closeModal() { resultModal.classList.remove('open'); }
 
-  // Vẽ lại kích thước ô khi xoay/resize màn hình
   window.addEventListener('resize', () => {
-    if (state && gameScreen.classList.contains('active')) {
-      const size = state.size;
-      const maxBoardPx = Math.min(window.innerWidth - 52, 680);
-      let cell = Math.max(20, Math.min(40, Math.floor(maxBoardPx / size)));
-      boardEl.style.gridTemplateColumns = `repeat(${size}, var(--cell-size))`;
-      boardEl.style.setProperty('--cell-size', cell + 'px');
-    }
+    if (state && gameScreen.classList.contains('active')) applyCellSize(state.size);
   });
 })();

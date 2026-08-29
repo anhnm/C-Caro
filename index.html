@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Cờ Caro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,8 +14,11 @@
     <!-- MÀN HÌNH HOME -->
     <section id="home" class="screen active">
       <div class="home-card">
-        <h1 class="logo">Cờ Caro</h1>
-        <p class="subtitle">Gomoku · Chơi 2 người hoặc với máy</p>
+        <div class="brand">
+          <div class="brand-marks" id="brand-marks"></div>
+          <h1 class="logo">Cờ Caro</h1>
+          <p class="subtitle">Chơi 2 người hoặc đấu với máy</p>
+        </div>
 
         <div class="field">
           <label class="field-label">Chế độ chơi</label>
@@ -61,11 +67,12 @@
     <section id="game" class="screen">
       <header class="game-bar">
         <button id="home-btn" class="ghost-btn" title="Về trang chủ">← Trang chủ</button>
-        <div id="turn-indicator" class="turn-indicator">
-          <span class="stone stone-x"></span>
-          <span id="turn-text">Lượt: X</span>
+        <div class="players">
+          <div class="pchip pchip-x" id="chip-x"><span class="mark-slot"></span><span class="pchip-label">X</span></div>
+          <span class="vs">VS</span>
+          <div class="pchip pchip-o" id="chip-o"><span class="mark-slot"></span><span class="pchip-label">O</span></div>
         </div>
-        <div class="game-actions">
+        <div class="actions">
           <button id="undo-btn" class="ghost-btn" title="Đi lại">↶ Đi lại</button>
           <button id="restart-btn" class="ghost-btn" title="Chơi lại">⟳ Chơi lại</button>
         </div>
@@ -79,11 +86,12 @@
     <!-- MODAL KẾT QUẢ -->
     <div id="result-modal" class="modal">
       <div class="modal-card">
+        <div class="result-mark" id="result-mark"></div>
         <h2 id="result-title">Kết quả</h2>
         <p id="result-text"></p>
         <div class="modal-actions">
           <button id="play-again-btn" class="primary-btn">Chơi lại</button>
-          <button id="to-home-btn" class="ghost-btn">Về trang chủ</button>
+          <button id="to-home-btn" class="secondary-btn">Về trang chủ</button>
         </div>
       </div>
     </div>
