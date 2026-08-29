@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cờ Caro</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- MÀN HÌNH HOME -->
+    <section id="home" class="screen active">
+      <div class="home-card">
+        <h1 class="logo">Cờ Caro</h1>
+        <p class="subtitle">Gomoku · Chơi 2 người hoặc với máy</p>
+
+        <div class="field">
+          <label class="field-label">Chế độ chơi</label>
+          <div class="options" data-group="opponent">
+            <button class="opt active" data-value="pvp">2 Người</button>
+            <button class="opt" data-value="pve">Với Máy</button>
+          </div>
+        </div>
+
+        <div class="field" id="difficulty-field" hidden>
+          <label class="field-label">Độ khó của máy</label>
+          <div class="options" data-group="difficulty">
+            <button class="opt" data-value="easy">Dễ</button>
+            <button class="opt active" data-value="normal">Bình thường</button>
+            <button class="opt" data-value="hard">Khó</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Số quân thắng</label>
+          <div class="options" data-group="win">
+            <button class="opt" data-value="4">4 nước ăn</button>
+            <button class="opt active" data-value="5">5 nước ăn</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Kích thước bàn</label>
+          <div class="options" data-group="size">
+            <button class="opt" data-value="10">10×10</button>
+            <button class="opt active" data-value="15">15×15</button>
+            <button class="opt" data-value="19">19×19</button>
+            <button class="opt" data-value="custom">Tùy chọn</button>
+          </div>
+          <div id="custom-size-wrap" hidden>
+            <input type="number" id="custom-size" min="5" max="30" value="15" />
+            <span class="hint">(5–30 ô)</span>
+          </div>
+        </div>
+
+        <button id="start-btn" class="primary-btn">Bắt đầu</button>
+      </div>
+    </section>
+
+    <!-- MÀN HÌNH GAME -->
+    <section id="game" class="screen">
+      <header class="game-bar">
+        <button id="home-btn" class="ghost-btn" title="Về trang chủ">← Trang chủ</button>
+        <div id="turn-indicator" class="turn-indicator">
+          <span class="stone stone-x"></span>
+          <span id="turn-text">Lượt: X</span>
+        </div>
+        <div class="game-actions">
+          <button id="undo-btn" class="ghost-btn" title="Đi lại">↶ Đi lại</button>
+          <button id="restart-btn" class="ghost-btn" title="Chơi lại">⟳ Chơi lại</button>
+        </div>
+      </header>
+
+      <div id="board-wrap" class="board-wrap">
+        <div id="board" class="board"></div>
+      </div>
+    </section>
+
+    <!-- MODAL KẾT QUẢ -->
+    <div id="result-modal" class="modal">
+      <div class="modal-card">
+        <h2 id="result-title">Kết quả</h2>
+        <p id="result-text"></p>
+        <div class="modal-actions">
+          <button id="play-again-btn" class="primary-btn">Chơi lại</button>
+          <button id="to-home-btn" class="ghost-btn">Về trang chủ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="ai.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
