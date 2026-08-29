@@ -5,6 +5,7 @@
   'use strict';
 
   const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  const STORAGE_KEY = 'caro-save-v1';
 
   // ----- Quân X / O vẽ bằng SVG -----
   function markSVG(type, animated) {
@@ -31,6 +32,8 @@
       history: [],
       finished: false,
       moves: 0,
+      result: null,
+      winLine: null,
       lockInput: false,
     };
   }
@@ -48,12 +51,106 @@
   const resultText = $('#result-text');
   const resultMark = $('#result-mark');
 
-  // Marks trang trí + chip
   $('#brand-marks').innerHTML = markSVG('X', false) + markSVG('O', false);
   chipX.querySelector('.mark-slot').innerHTML = markSVG('X', false);
   chipO.querySelector('.mark-slot').innerHTML = markSVG('O', false);
 
-  // ----- Home: chọn tuỳ chọn -----
+  /* ===================== LƯU / KHÔI PHỤC VÁN ===================== */
+  function snapshot(screen) {
+    return {
+      v: 1,
+      screen,
+      config: { ...config },
+      s: state ? {
+        size: state.size,
+        board: state.board,
+        current: state.current,
+        history: state.history,
+        finished: state.finished,
+        moves: state.moves,
+        result: state.result,
+        winLine: state.winLine,
+      } : null,
+    };
+  }
+  function saveState(screen) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot(screen))); } catch (e) { /* bỏ qua */ }
+  }
+  function clearSaved() { try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} }
+
+  function restore() {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { data = null; }
+    if (!data || data.v !== 1) return false;
+
+    if (data.config) Object.assign(config, data.config);
+    syncHomeButtons();
+
+    if (data.screen === 'game' && data.s && Array.isArray(data.s.board)) {
+      state = {
+        size: data.s.size,
+        board: data.s.board,
+        current: data.s.current || 'X',
+        history: data.s.history || [],
+        finished: !!data.s.finished,
+        moves: data.s.moves || 0,
+        result: data.s.result || null,
+        winLine: data.s.winLine || null,
+        lockInput: false,
+      };
+      setChipLabels();
+      renderBoard();
+      // Vẽ lại các quân đã đánh
+      for (let r = 0; r < state.size; r++) {
+        for (let c = 0; c < state.size; c++) {
+          if (state.board[r][c]) {
+            const el = cellEl(r, c);
+            el.innerHTML = markSVG(state.board[r][c], false);
+            el.classList.add('filled');
+          }
+        }
+      }
+      if (state.history.length) {
+        const [lr, lc] = state.history[state.history.length - 1];
+        cellEl(lr, lc).classList.add('last');
+      }
+      if (state.finished && state.winLine) {
+        state.winLine.forEach(([r, c]) => cellEl(r, c).classList.add('win'));
+      }
+      updateTurn();
+      showScreen(gameScreen);
+      // Nếu refresh đúng lúc tới lượt máy -> để máy đi tiếp
+      if (!state.finished && config.opponent === 'pve' && state.current === AI_PLAYER) {
+        state.lockInput = true;
+        setTimeout(aiMove, 300);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function syncHomeButtons() {
+    document.querySelectorAll('.options').forEach(group => {
+      const g = group.dataset.group;
+      let val;
+      if (g === 'opponent') val = config.opponent;
+      else if (g === 'difficulty') val = config.difficulty;
+      else if (g === 'win') val = String(config.winLen);
+      else if (g === 'size') val = [10, 15, 19].includes(config.size) ? String(config.size) : 'custom';
+      group.querySelectorAll('.opt').forEach(b => b.classList.toggle('active', b.dataset.value === val));
+    });
+    $('#difficulty-field').hidden = config.opponent !== 'pve';
+    const isCustom = ![10, 15, 19].includes(config.size);
+    $('#custom-size-wrap').hidden = !isCustom;
+    if (isCustom) $('#custom-size').value = config.size;
+  }
+
+  function setChipLabels() {
+    chipX.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Bạn' : 'Người 1';
+    chipO.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Máy' : 'Người 2';
+  }
+
+  /* ===================== HOME: chọn tuỳ chọn ===================== */
   document.querySelectorAll('.options').forEach(group => {
     group.addEventListener('click', e => {
       const btn = e.target.closest('.opt');
@@ -74,10 +171,14 @@
         if (v !== 'custom') config.size = parseInt(v, 10);
         else config.size = clampSize($('#custom-size').value);
       }
+      saveState('home'); // nhớ cấu hình đã chọn
     });
   });
 
-  $('#custom-size').addEventListener('input', e => { config.size = clampSize(e.target.value); });
+  $('#custom-size').addEventListener('input', e => {
+    config.size = clampSize(e.target.value);
+    saveState('home');
+  });
 
   function clampSize(val) {
     let n = parseInt(val, 10);
@@ -85,7 +186,7 @@
     return Math.max(5, Math.min(30, n));
   }
 
-  // ----- Điều hướng -----
+  /* ===================== Điều hướng ===================== */
   $('#start-btn').addEventListener('click', startGame);
   $('#home-btn').addEventListener('click', goHome);
   $('#restart-btn').addEventListener('click', () => startGame());
@@ -97,27 +198,29 @@
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     el.classList.add('active');
   }
-  function goHome() { closeModal(); showScreen(homeScreen); }
+  function goHome() {
+    closeModal();
+    showScreen(homeScreen);
+    saveState('home');
+  }
 
   function startGame() {
     if (config.size === 'custom') config.size = clampSize($('#custom-size').value);
     state = newState(config.size);
-    // Nhãn chip theo chế độ
-    chipX.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Bạn' : 'Người 1';
-    chipO.querySelector('.pchip-label').textContent = config.opponent === 'pve' ? 'Máy' : 'Người 2';
+    setChipLabels();
     renderBoard();
     updateTurn();
     closeModal();
     showScreen(gameScreen);
+    saveState('game');
   }
 
-  // ----- Vẽ bàn cờ -----
+  /* ===================== Vẽ bàn cờ ===================== */
   function renderBoard() {
     const size = state.size;
     boardEl.innerHTML = '';
     boardEl.style.gridTemplateColumns = `repeat(${size}, var(--cell-size))`;
     applyCellSize(size);
-
     const frag = document.createDocumentFragment();
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
@@ -141,7 +244,7 @@
 
   function cellEl(r, c) { return boardEl.children[r * state.size + c]; }
 
-  // ----- Nước đi -----
+  /* ===================== Nước đi ===================== */
   function onCellClick(e) {
     const btn = e.target.closest('.cell');
     if (!btn || state.finished || state.lockInput) return;
@@ -170,6 +273,7 @@
     if (state.moves === state.size * state.size) return endGame('draw', null);
     state.current = player === 'X' ? 'O' : 'X';
     updateTurn();
+    saveState('game');
   }
 
   function aiMove() {
@@ -179,7 +283,7 @@
     state.lockInput = false;
   }
 
-  // ----- Kiểm tra thắng -----
+  /* ===================== Kiểm tra thắng ===================== */
   function getWinningLine(r, c, player) {
     const size = state.size, need = config.winLen, board = state.board;
     for (const [dr, dc] of DIRS) {
@@ -199,11 +303,14 @@
     return null;
   }
 
-  // ----- Kết thúc -----
+  /* ===================== Kết thúc ===================== */
   function endGame(result, line) {
     state.finished = true;
     state.lockInput = false;
+    state.result = result;
+    state.winLine = line;
     if (line) line.forEach(([r, c]) => cellEl(r, c).classList.add('win'));
+    saveState('game');
 
     setTimeout(() => {
       if (result === 'draw') {
@@ -229,7 +336,7 @@
     }, line ? 500 : 100);
   }
 
-  // ----- Đi lại -----
+  /* ===================== Đi lại ===================== */
   function undoMove() {
     if (state.lockInput || !state.history.length) return;
     const steps = (config.opponent === 'pve' && state.history.length >= 2) ? 2 : 1;
@@ -244,6 +351,8 @@
       el.className = 'cell';
     }
     state.finished = false;
+    state.result = null;
+    state.winLine = null;
     state.current = (config.opponent === 'pve') ? HUMAN_PLAYER
                     : (state.moves % 2 === 0 ? 'X' : 'O');
     if (state.history.length) {
@@ -251,9 +360,10 @@
       cellEl(lr, lc).classList.add('last');
     }
     updateTurn();
+    saveState('game');
   }
 
-  // ----- Chỉ báo lượt -----
+  /* ===================== Chỉ báo lượt ===================== */
   function updateTurn() {
     undoBtn.disabled = state.history.length === 0;
     chipX.classList.toggle('active', state.current === 'X');
@@ -266,4 +376,7 @@
   window.addEventListener('resize', () => {
     if (state && gameScreen.classList.contains('active')) applyCellSize(state.size);
   });
+
+  /* ===================== Khởi động: khôi phục ván cũ ===================== */
+  restore();
 })();
